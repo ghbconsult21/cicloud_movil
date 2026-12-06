@@ -6,7 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cicloud.GlobalMessageManager
-import com.example.cicloud.utils.HardwareProvider
+import com.example.cicloud.utils.DeviceInfoProvider
+import com.example.cicloud.utils.systemDeviceInfoProvider
 import com.example.cicloud.models.MarcacionDto
 import com.example.cicloud.models.RegistrarMarcacionRequest
 import com.example.cicloud.repository.AsistenciaRepository
@@ -20,7 +21,10 @@ data class AsistenciaUiState(
     val error: String? = null
 )
 
-class AsistenciaViewModel(private val repository: AsistenciaRepository) : ViewModel() {
+class AsistenciaViewModel(
+    private val repository: AsistenciaRepository,
+    private val deviceInfo: DeviceInfoProvider = systemDeviceInfoProvider
+) : ViewModel() {
     var uiState by mutableStateOf(AsistenciaUiState())
         private set
 
@@ -82,8 +86,8 @@ class AsistenciaViewModel(private val repository: AsistenciaRepository) : ViewMo
             viewModelScope.launch {
                 uiState = uiState.copy(isLoading = true)
                 
-                val location = HardwareProvider.getCurrentLocation()
-                val deviceId = HardwareProvider.getDeviceId()
+                val location = deviceInfo.getCurrentLocation()
+                val deviceId = deviceInfo.getDeviceId()
                 
                 val request = RegistrarMarcacionRequest(
                     id = marcacion.id,

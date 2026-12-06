@@ -6,7 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cicloud.GlobalMessageManager
-import com.example.cicloud.utils.HardwareProvider
+import com.example.cicloud.utils.DeviceInfoProvider
+import com.example.cicloud.utils.systemDeviceInfoProvider
 import com.example.cicloud.models.InstitucionDto
 import com.example.cicloud.models.auth.LoginRequest
 import com.example.cicloud.network.SessionManager
@@ -25,7 +26,10 @@ data class LoginUiState(
     val enteredPassword: String = ""
 )
 
-class LoginViewModel(private val repository: AuthRepository) : ViewModel() {
+class LoginViewModel(
+    private val repository: AuthRepository,
+    private val deviceInfo: DeviceInfoProvider = systemDeviceInfoProvider
+) : ViewModel() {
     
     var uiState by mutableStateOf(LoginUiState())
         private set
@@ -87,9 +91,9 @@ class LoginViewModel(private val repository: AuthRepository) : ViewModel() {
                 val request = LoginRequest(
                     userName = usuario,
                     password = clave,
-                    identificadorCelular = HardwareProvider.getDeviceId(),
-                    modeloCelular = HardwareProvider.getModel(),
-                    marcaCelular = HardwareProvider.getBrand()
+                    identificadorCelular = deviceInfo.getDeviceId(),
+                    modeloCelular = deviceInfo.getModel(),
+                    marcaCelular = deviceInfo.getBrand()
                 )
                 val response = repository.login(request)
                 

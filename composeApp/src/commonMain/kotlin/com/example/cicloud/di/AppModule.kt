@@ -13,7 +13,7 @@ import org.koin.core.module.dsl.singleOf
 
 val appModule = module {
     single { httpClient }
-    singleOf(::AuthRepository)
+    single { AuthRepository(get()) }
     singleOf(::AsistenciaRepository)
     viewModel { LoginViewModel(get()) }
     viewModel { AsistenciaViewModel(get()) }

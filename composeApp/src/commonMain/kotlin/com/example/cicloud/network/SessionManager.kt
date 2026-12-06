@@ -3,6 +3,7 @@ package com.example.cicloud.network
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlin.time.Duration.Companion.hours
 
@@ -12,8 +13,14 @@ object SessionManager {
     var userName by mutableStateOf("")
     var isLoggedIn by mutableStateOf(false)
     
+    /**
+     * Fuente de tiempo usada para medir la inactividad. Se puede sustituir en
+     * pruebas para simular el paso de las horas sin esperar en tiempo real.
+     */
+    internal var timeSource: TimeSource = TimeSource.Monotonic
+
     // Usamos TimeMark para medir inactividad de forma precisa
-    private var lastActivityMark: TimeSource.Monotonic.ValueTimeMark? = null
+    private var lastActivityMark: TimeMark? = null
     
     fun resetSession() {
         token = null
@@ -25,7 +32,7 @@ object SessionManager {
 
     fun updateActivity() {
         if (isLoggedIn) {
-            lastActivityMark = TimeSource.Monotonic.markNow()
+            lastActivityMark = timeSource.markNow()
         }
     }
 

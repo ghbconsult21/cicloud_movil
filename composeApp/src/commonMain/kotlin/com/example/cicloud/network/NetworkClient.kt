@@ -4,9 +4,10 @@ import com.example.cicloud.GlobalMessageManager
 import com.example.cicloud.models.GeneralResponse
 import com.example.cicloud.models.BaseResponse
 import com.example.cicloud.BuildValues
-import com.example.cicloud.utils.exitApp
+import com.example.cicloud.utils.exitAppHandler
 import io.ktor.client.*
 import io.ktor.client.call.*
+import io.ktor.client.engine.*
 import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
@@ -22,11 +23,9 @@ import kotlin.time.Duration.Companion.hours
 expect fun HttpClientConfig<*>.configurePlatformEngine()
 
 /**
- * Cliente HTTP configurado para ser dinámico.
+ * Configuración común del cliente HTTP (plugins + validación de respuestas).
  */
-val httpClient = HttpClient {
-    configurePlatformEngine()
-
+private fun HttpClientConfig<*>.installCicloudPlugins() {
     install(ContentNegotiation) {
         json(Json {
             ignoreUnknownKeys = true
@@ -65,11 +64,16 @@ val httpClient = HttpClient {
 
             val technicalError = cause.message ?: "Error desconocido"
             GlobalMessageManager.show("SIN CONEXIÓN", technicalError, "error") {
-                exitApp()
+                exitAppHandler()
             }
         }
     }
-}.apply {
+}
+
+/**
+ * Instala el interceptor que propaga la institución y el token de la sesión.
+ */
+private fun HttpClient.installSessionInterceptor() {
     plugin(HttpSend).intercept { request ->
         SessionManager.updateActivity()
         request.header("Institucion", SessionManager.institucionId.toString())
@@ -79,6 +83,36 @@ val httpClient = HttpClient {
         execute(request)
     }
 }
+
+/**
+ * Construye el cliente HTTP global.
+ *
+ * [configure] se aplica al final de la configuración y permite ajustar el
+ * cliente resultante. En producción se usa la sobrecarga sin argumentos.
+ */
+fun buildHttpClient(configure: HttpClientConfig<*>.() -> Unit = {}): HttpClient =
+    HttpClient {
+        configurePlatformEngine()
+        installCicloudPlugins()
+        configure()
+    }.apply { installSessionInterceptor() }
+
+/**
+ * Variante de [buildHttpClient] que permite inyectar un motor alternativo
+ * (por ejemplo `MockEngine`) en las pruebas unitarias.
+ */
+internal fun <T : HttpClientEngineConfig> buildHttpClientFor(
+    engineFactory: HttpClientEngineFactory<T>,
+    configure: HttpClientConfig<T>.() -> Unit
+): HttpClient = HttpClient(engineFactory) {
+    installCicloudPlugins()
+    configure()
+}.apply { installSessionInterceptor() }
+
+/**
+ * Cliente HTTP configurado para ser dinámico.
+ */
+val httpClient: HttpClient by lazy { buildHttpClient() }
 
 suspend inline fun <reified T> HttpResponse.process(): T? {
     val responseBody = try {
@@ -139,7 +173,7 @@ fun handleBaseResponse(
             severity = "warn",
             dismissable = false
         ) {
-            exitApp()
+            exitAppHandler()
         }
         throw Exception("UPDATE_REQUIRED")
     }

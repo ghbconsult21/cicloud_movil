@@ -1,3 +1,5 @@
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+import org.gradle.testing.jacoco.tasks.JacocoReport
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
@@ -9,6 +11,7 @@ plugins {
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinxSerialization)
     alias(libs.plugins.buildconfig)
+    jacoco
 }
 
 kotlin {
@@ -69,6 +72,8 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.ktor.client.mock)
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }
@@ -171,5 +176,59 @@ tasks.register<Copy>("copyReleaseOutputs") {
 
 tasks.matching { it.name == "bundleRelease" || it.name == "assembleRelease" }.configureEach {
     finalizedBy("copyReleaseOutputs")
+}
+
+// ---------------------------------------------------------------------------
+// Cobertura de pruebas unitarias (JaCoCo XML compatible con SonarQube)
+// ---------------------------------------------------------------------------
+jacoco {
+    toolVersion = libs.versions.jacoco.get()
+}
+
+tasks.withType<Test>().configureEach {
+    configure<JacocoTaskExtension> {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
+}
+
+val jacocoTestReport by tasks.registering(JacocoReport::class) {
+    dependsOn(tasks.named("testDebugUnitTest"))
+    group = "verification"
+    description = "Genera el reporte XML/HTML de cobertura JaCoCo para SonarQube."
+
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+        csv.required.set(false)
+        xml.outputLocation.set(
+            layout.buildDirectory.file("reports/jacoco/testDebugUnitTest/jacocoTestReport.xml")
+        )
+        html.outputLocation.set(
+            layout.buildDirectory.dir("reports/jacoco/testDebugUnitTest/html")
+        )
+    }
+
+    // Clases compiladas del target Android (commonMain + androidMain)
+    classDirectories.setFrom(
+        files(layout.buildDirectory.dir("tmp/kotlin-classes/debug")).asFileTree.matching {
+            exclude(
+                "**/BuildValues.*",
+                "**/ComposeResClass.*",
+                "**/generated/**"
+            )
+        }
+    )
+    sourceDirectories.setFrom(
+        files(
+            "src/commonMain/kotlin",
+            "src/androidMain/kotlin"
+        )
+    )
+    executionData.setFrom(
+        fileTree(layout.buildDirectory.dir("jacoco")) {
+            include("testDebugUnitTest.exec")
+        }
+    )
 }
 

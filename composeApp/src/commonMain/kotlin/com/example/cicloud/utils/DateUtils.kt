@@ -9,21 +9,17 @@ object DateUtils {
      */
     fun formatIsoDateToDisplay(isoString: String?): String {
         if (isoString.isNullOrBlank()) return "N/A"
-        
-        return try {
-            // Extraemos solo la parte de la fecha antes de la T
-            val datePart = isoString.substringBefore("T")
-            val components = datePart.split("-")
-            
-            if (components.size == 3) {
-                val year = components[0]
-                val month = components[1]
-                val day = components[2]
-                "$day/$month/$year"
-            } else {
-                isoString
-            }
-        } catch (e: Exception) {
+
+        // Extraemos solo la parte de la fecha antes de la T
+        val datePart = isoString.substringBefore("T")
+        val components = datePart.split("-")
+
+        return if (components.size == 3) {
+            val year = components[0]
+            val month = components[1]
+            val day = components[2]
+            "$day/$month/$year"
+        } else {
             isoString
         }
     }
@@ -34,10 +30,6 @@ object DateUtils {
      */
     fun formatIsoTimeToDisplay(isoString: String?): String {
         if (isoString.isNullOrBlank()) return "--:--"
-        return try {
-            isoString.substringAfter("T").take(5)
-        } catch (e: Exception) {
-            "--:--"
-        }
+        return isoString.substringAfter("T").take(5)
     }
 }

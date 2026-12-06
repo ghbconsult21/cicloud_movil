@@ -31,7 +31,7 @@ object FlexibleBooleanSerializer : KSerializer<Boolean?> {
         val intVal = primitive.intOrNull
         if (intVal != null) return intVal != 0
         val content = primitive.content
-        return content.equals("true", ignoreCase = true) || content == "1"
+        return content.equals("true", ignoreCase = true)
     }
 
     override fun serialize(encoder: Encoder, value: Boolean?) {

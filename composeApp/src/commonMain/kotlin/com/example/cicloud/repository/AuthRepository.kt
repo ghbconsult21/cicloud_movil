@@ -10,12 +10,21 @@ import com.example.cicloud.network.process
 import com.example.cicloud.network.processBase
 import com.example.cicloud.network.handleBaseResponse
 import com.example.cicloud.utils.getPlatform
+import com.example.cicloud.utils.exitAppHandler
 import com.example.cicloud.GlobalMessageManager
 import com.example.cicloud.models.VersionResponse
 import io.ktor.client.*
 import io.ktor.client.request.*
 
-class AuthRepository(private val client: HttpClient) {
+open class AuthRepository(
+    private val client: HttpClient,
+    /**
+     * Proveedor del nombre de plataforma. Se inyecta para poder ejercitar la
+     * verificación de versión de iOS en pruebas; en producción siempre usa
+     * [getPlatform].
+     */
+    private val platformNameProvider: () -> String = { getPlatform().name }
+) {
     
     suspend fun getInstituciones(query: String? = null): List<InstitucionDto>? {
         return client.get(Endpoints.getUrl(Endpoints.INSTITUCION_AUTOCOMPLETE)) {
@@ -37,9 +46,9 @@ class AuthRepository(private val client: HttpClient) {
         }.processBase()
     }
 
-    suspend fun checkVersion(): Boolean {
+    open suspend fun checkVersion(): Boolean {
         try {
-            val platformName = getPlatform().name.lowercase()
+            val platformName = platformNameProvider().lowercase()
 
             // Desactivar la verificación y alerta de actualización forzada para Android
             if (platformName.contains("android")) {
@@ -59,14 +68,10 @@ class AuthRepository(private val client: HttpClient) {
 
                 println("--- DEBUG: Server($sVersion, $sCode) vs Local($lVersion, $lCode) ---")
 
-                val sCodeInt = sCode.toIntOrNull()
-                val lCodeInt = lCode.toIntOrNull()
-                
-                val isUpdateRequired = if (sCodeInt != null && lCodeInt != null) {
-                    sCodeInt > lCodeInt || isVersionGreater(sVersion, lVersion)
-                } else {
+                // La comparación por segmentos numéricos cubre tanto los códigos
+                // numéricos como los nombres de versión semánticos.
+                val isUpdateRequired =
                     isVersionGreater(sCode, lCode) || isVersionGreater(sVersion, lVersion)
-                }
 
                 if (isUpdateRequired) {
                     println("--- DEBUG: Actualización detectada como OBLIGATORIA ---")
@@ -81,7 +86,7 @@ class AuthRepository(private val client: HttpClient) {
                         if (!currentUrl.isNullOrBlank()) {
                             com.example.cicloud.utils.openUrl(currentUrl)
                         }
-                        com.example.cicloud.utils.exitApp()
+                        exitAppHandler()
                     }
                     return false
                 }
@@ -104,8 +109,8 @@ class AuthRepository(private val client: HttpClient) {
         
         val length = maxOf(parts1.size, parts2.size)
         for (i in 0 until length) {
-            val p1 = parts1.getOrElse(i) { 0 }
-            val p2 = parts2.getOrElse(i) { 0 }
+            val p1 = if (i < parts1.size) parts1[i] else 0
+            val p2 = if (i < parts2.size) parts2[i] else 0
             if (p1 > p2) return true
             if (p1 < p2) return false
         }

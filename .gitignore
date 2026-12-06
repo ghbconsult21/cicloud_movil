@@ -52,3 +52,6 @@ Thumbs.db
 # Project specific
 node_modules/
 .npm/
+
+# SonarQube local secrets
+.sonar/.sonar.env
